@@ -347,3 +347,5 @@ Sin ubicación válida se informa que el punto no está marcado. Se reutiliza la
 vista compacta del selector de ubicación, sin búsqueda ni edición de coordenadas.
 Los enlaces del historial pueden abrir directamente la ficha (`seccion=profile`)
 o la cuenta corriente (`seccion=account`), respetando los permisos vigentes.
+
+Android can prepend a build-time server origin to `/api/v1`; the web continues to use its relative URL. Build instructions and the isolated local proxy are documented in [android-build.md](android-build.md).
