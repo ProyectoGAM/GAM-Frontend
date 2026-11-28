@@ -159,6 +159,7 @@ export function firstVisibleAdminPath(user: AdminUser | null): string | null {
 export function activeAdminGroup(path: string): AdminGroup | null {
   const segments = path.split(/[?#]/)[0]?.split('/') ?? [];
   const groupId = segments[2];
+  if (groupId === 'notificaciones') return 'alertas-notificaciones';
   const isLegacyUnitRoute = groupId === 'ubicaciones' && segments[3] === 'unidades-productivas';
   if (groupId === 'unidades-productivas' || isLegacyUnitRoute) {
     const unitIndex = isLegacyUnitRoute ? 4 : 3;

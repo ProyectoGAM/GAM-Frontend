@@ -437,6 +437,9 @@ describe('Existencias page', () => {
     const input = dialog.querySelector('#minimum-quantity') as HTMLInputElement;
     expect(input.getAttribute('inputmode')).toBe('decimal');
     expect(input.value).toBe('12,5');
+    input.value = '12a,5b';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(input.value).toBe('12,5');
     input.value = '-1';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     (dialog.querySelector('button[type="submit"]') as HTMLButtonElement).click();

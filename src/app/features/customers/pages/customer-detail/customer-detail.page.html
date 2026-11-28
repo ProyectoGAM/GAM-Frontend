@@ -1,5 +1,5 @@
 <section class="customers-page">
-  <a class="button back" [routerLink]="returnUrl"><ion-icon name="arrow-back-outline" aria-hidden="true" />Volver a clientes</a>
+  <a class="button back" [routerLink]="returnTree"><ion-icon name="arrow-back-outline" aria-hidden="true" />Volver a clientes</a>
   @if (loading()) { <p class="state card" role="status">Cargando ficha…</p> }
   @if (error()) { <div class="feedback error" role="alert">{{ error() }} <button class="button" type="button" (click)="load()">Reintentar</button></div> }
   @if (customer(); as client) {

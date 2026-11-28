@@ -8,11 +8,35 @@ import { AuthStore } from './core/auth/auth.store';
 import { authGuard } from './core/guards/auth.guard';
 import { adminPanelGuard } from './core/guards/admin-panel.guard';
 import { AccessDeniedPage } from './features/admin/access-denied.page';
+import { authRoutes } from './features/auth/auth.routes';
 
 @Component({ selector: 'app-panel-stub', template: 'Panel administrativo' })
 class PanelStubComponent {}
 @Component({ selector: 'app-login-stub', template: 'Ingresar' })
 class LoginStubComponent {}
+
+describe('Access routing', () => {
+  it.each([
+    { path: '/', roles: [], authenticated: false, destination: '/auth' },
+    { path: '/auth', roles: [], authenticated: false, destination: '/auth' },
+    { path: '/', roles: ['admin'], authenticated: true, destination: '/administracion' },
+    { path: '/auth', roles: ['admin'], authenticated: true, destination: '/administracion' },
+    { path: '/auth', roles: ['delivery'], authenticated: true, destination: '/repartidor' },
+  ])('opens $destination from $path for the current session', async ({ path, roles, authenticated, destination }) => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([
+        routes.find((route) => route.path === '')!,
+        { path: 'auth', children: [{ ...authRoutes[0], loadComponent: undefined, component: LoginStubComponent }] },
+        { path: 'administracion', component: PanelStubComponent },
+        { path: 'repartidor', component: PanelStubComponent },
+        { path: 'acceso-denegado', component: PanelStubComponent },
+      ]),
+      { provide: AuthStore, useValue: { user: () => ({ roles, permissions: [] }), isAuthenticated: () => authenticated, whenReady: async () => undefined } },
+    ] });
+    await RouterTestingHarness.create(path);
+    expect(TestBed.inject(Router).url).toBe(destination);
+  });
+});
 
 describe('Legacy Home redirect', () => {
   it.each([

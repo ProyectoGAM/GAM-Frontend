@@ -14,7 +14,7 @@ import { customerErrorMessage } from '../../services/customer-errors';
     <section class="customers-page" aria-labelledby="customer-editor-title">
       <header class="page-heading">
         <div>
-          <a class="back-link" [routerLink]="busy() ? null : returnUrl" [attr.aria-disabled]="busy()"><span aria-hidden="true">←</span> Volver a clientes</a>
+          <a class="back-link" [routerLink]="busy() ? null : returnTree" [attr.aria-disabled]="busy()"><span aria-hidden="true">←</span> Volver a clientes</a>
           <h1 id="customer-editor-title">{{ editing() ? 'Editar cliente' : 'Nuevo cliente' }}</h1>
           <p class="lead">{{ editing() ? 'Actualizá los datos de la ficha.' : 'Completá la ficha con los datos que tengas.' }}</p>
         </div>
@@ -45,10 +45,12 @@ export class CustomerEditorPage {
   readonly error = signal<string | null>(null);
   readonly editing = signal(false);
   readonly returnUrl: string;
+  readonly returnTree;
 
   constructor() {
     const returnUrl: unknown = this.router.getCurrentNavigation()?.extras.state?.['customersReturnUrl'];
     this.returnUrl = typeof returnUrl === 'string' && returnUrl.startsWith('/administracion/clientes/clientes') ? returnUrl : '/administracion/clientes/clientes';
+    this.returnTree = this.router.parseUrl(this.returnUrl);
     this.destroyRef.onDestroy(() => { this.requestId++; });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => void this.load());
   }

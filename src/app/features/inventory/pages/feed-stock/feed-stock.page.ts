@@ -191,6 +191,12 @@ export class FeedStockPage {
 
   onDialogCancel(event: Event): void { event.preventDefault(); this.closeMinimum(); }
 
+  filterMinimumInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const value = input.value.replace(/[^0-9.,-]/g, '');
+    if (value !== input.value) this.minimumValue.setValue(value);
+  }
+
   async saveMinimum(): Promise<void> {
     const balance = this.minimumBalance();
     if (!this.canManage() || !balance || this.minimumSaving() || this.minimumLoading()) return;

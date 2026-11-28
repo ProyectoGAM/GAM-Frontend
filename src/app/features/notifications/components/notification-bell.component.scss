@@ -37,6 +37,7 @@ ion-popover {
   --background: var(--gam-color-surface);
   --backdrop-opacity: 0.25;
 }
+.detail-popover { --max-height: min(36rem, var(--detail-max-height)); }
 .preview { color: var(--gam-color-text); }
 .preview-header {
   display: flex;
@@ -49,13 +50,33 @@ h2 { margin: 0; color: var(--gam-color-heading); font-size: 1.125rem; }
 .preview-header p { margin: 0.25rem 0 0; color: var(--gam-color-text-muted); }
 ul { margin: 0; padding: 0; list-style: none; }
 li {
-  display: grid;
-  grid-template-columns: 0.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
   border-block-start: 1px solid var(--gam-color-border);
 }
+.notification {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr) 0.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0.75rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.notification:hover, .notification[aria-expanded='true'] { background: var(--gam-color-surface-alt); }
+.chevron { inline-size: 0.45rem; block-size: 0.45rem; border-block-end: 2px solid var(--gam-color-text-muted); border-inline-start: 2px solid var(--gam-color-text-muted); transform: rotate(45deg); }
+.notification-detail { padding: 1rem; color: var(--gam-color-text); overflow-wrap: anywhere; }
+.notification-detail header { display: flex; align-items: start; gap: 0.5rem; }
+.notification-detail header app-notification-heading { flex: 1; min-inline-size: 0; }
+.notification-detail header .close { margin: -0.5rem -0.5rem 0 0; flex: none; }
+.notification-detail p { margin: 0.75rem 0; }
+.detail-error { color: var(--gam-color-danger); }
+.detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.detail-actions a, .detail-actions button { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--gam-color-primary); font-weight: 700; }
+.detail-actions button { padding: 0.35rem 0.75rem; border: 1px solid currentColor; border-radius: 0.5rem; background: transparent; cursor: pointer; }
+.detail-actions button:disabled { opacity: 0.6; cursor: default; }
 .indicator.unread { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--gam-color-primary); }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .state { display: block; padding: 0.75rem 1rem; }
