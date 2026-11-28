@@ -11,6 +11,76 @@ import { CredentialStorage } from '../native/credential-storage.service';
 import { AppResumeService } from '../native/app-resume.service';
 
 describe('AuthStore', () => {
+  it('detects a revoked device while waiting at the PIN selector', async () => {
+    const storage = { isNative: () => false, getMode: async () => 'shared', clearShared: vi.fn(async () => undefined) };
+    TestBed.configureTestingModule({ providers: [
+      provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: API_CONFIG, useValue: { baseUrl: '/api/v1' } },
+      { provide: CredentialStorage, useValue: storage },
+    ] });
+    const store = TestBed.inject(AuthStore); const http = TestBed.inject(HttpTestingController);
+    const boot = store.bootstrap();
+    await vi.waitFor(() => http.expectOne('/api/v1/shared-device/web')).then(request => request.flush({ data: { id: 'tablet', name: 'Tablet', up_id: 7 } }));
+    await vi.waitFor(() => http.expectOne('/api/v1/shared-device/web/users?page=1&per_page=100')).then(request => request.flush({ data: [{ id: 4, name: 'Ana' }] }));
+    await boot;
+    vi.useFakeTimers();
+    try {
+      // Restart the selector timer under the fake clock.
+      const refresh = store.loadSharedUsers();
+      http.expectOne('/api/v1/shared-device/web/users?page=1&per_page=100').flush({ data: [{ id: 4, name: 'Ana' }] });
+      await refresh;
+      vi.advanceTimersByTime(30_000);
+      http.expectOne('/api/v1/shared-device/web').flush({ code: 'SHARED_DEVICE_UNAUTHORIZED' }, { status: 401, statusText: 'Unauthorized' });
+      expect(store.status()).toBe('personal_guest');
+      expect(store.isShared()).toBe(false);
+      expect(storage.clearShared).toHaveBeenCalledOnce();
+      http.verify();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cancels a pending device check before submitting a PIN', async () => {
+    const pending = new Subject<unknown>();
+    const sharedStatus = vi.fn().mockReturnValueOnce(of({ data: { id: 'tablet', name: 'Tablet', up_id: 7 } })).mockReturnValue(pending);
+    const api = { sharedStatus, sharedUsers: () => of({ data: [{ id: 4, name: 'Ana' }] }), pinLogin: () => of({ user: { id: 4, roles: ['employee'] }, session: { id: 'session' } }) };
+    const storage = { isNative: () => false, getMode: async () => 'shared' };
+    vi.useFakeTimers();
+    try {
+      TestBed.configureTestingModule({ providers: [{ provide: AuthApi, useValue: api }, { provide: CredentialStorage, useValue: storage }] });
+      const store = TestBed.inject(AuthStore); await store.bootstrap();
+      vi.advanceTimersByTime(30_000);
+      expect(pending.observed).toBe(true);
+      expect(await store.loginWithPin(4, '0007')).toBe(true);
+      expect(pending.observed).toBe(false);
+      expect(store.status()).toBe('shared_authenticated');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('returns to personal login when a paired device is revoked during PIN login', async () => {
+    const storage = {
+      isNative: () => false, getMode: async () => 'shared',
+      clearShared: vi.fn(async () => undefined),
+    };
+    TestBed.configureTestingModule({ providers: [
+      provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: API_CONFIG, useValue: { baseUrl: '/api/v1' } },
+      { provide: CredentialStorage, useValue: storage },
+    ] });
+    const store = TestBed.inject(AuthStore);
+    const http = TestBed.inject(HttpTestingController);
+    const boot = store.bootstrap();
+    await vi.waitFor(() => http.expectOne('/api/v1/shared-device/web')).then((request) => request.flush({ data: { id: 'tablet', name: 'Tablet', up_id: 7 } }));
+    await vi.waitFor(() => http.expectOne('/api/v1/shared-device/web/users?page=1&per_page=100')).then((request) => request.flush({ data: [{ id: 4, name: 'Ana' }] }));
+    await boot;
+    const login = store.loginWithPin(4, '0007');
+    http.expectOne('/api/v1/shared-device/web/login-pin').flush({ code: 'SHARED_DEVICE_UNAUTHORIZED' }, { status: 401, statusText: 'Unauthorized' });
+    expect(await login).toBe(false);
+    expect(store.status()).toBe('personal_guest');
+    expect(store.isShared()).toBe(false);
+    expect(store.device()).toBeNull();
+    expect(storage.clearShared).toHaveBeenCalledOnce();
+    http.verify();
+  });
+
   it.each([
     { platform: 'web', native: false, path: '/api/v1/shared-device/web' },
     { platform: 'native', native: true, path: '/api/v1/shared-device' },

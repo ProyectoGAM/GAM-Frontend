@@ -7,7 +7,7 @@
 </button>
 
 <ion-popover #popover [event]="triggerEvent()" [isOpen]="!!triggerEvent()" side="bottom" alignment="end"
-  aria-label="Notificaciones recientes" (didDismiss)="triggerEvent.set(undefined)">
+  aria-label="Notificaciones recientes" (didDismiss)="onPreviewDismiss($event)">
   <ng-template>
     <section class="preview">
       <header class="preview-header">
@@ -25,10 +25,14 @@
           <ul>
             @for (notification of result.data; track notification.id) {
               <li>
-                <span class="indicator" [class.unread]="!notification.leida_en">
-                  @if (!notification.leida_en) { <span class="visually-hidden">Sin leer</span> }
-                </span>
-                <app-notification-heading [notification]="notification" />
+                <button #notificationButton class="notification" type="button" aria-haspopup="dialog"
+                  [attr.aria-expanded]="selectedId() === notification.id" (click)="openDetail(notification.id, notificationButton)">
+                  <span class="indicator" [class.unread]="!notification.leida_en">
+                    @if (!notification.leida_en) { <span class="visually-hidden">Sin leer</span> }
+                  </span>
+                  <app-notification-heading [notification]="notification" />
+                  <span class="chevron" aria-hidden="true"></span>
+                </button>
               </li>
             } @empty {
               <li class="state">No hay notificaciones recientes.</li>
@@ -44,3 +48,32 @@
     </section>
   </ng-template>
 </ion-popover>
+
+@if (detailMode() === 'ios') {
+  <ion-popover class="detail-popover" mode="ios" [style.--detail-max-height]="detailMaxHeight()" [event]="detailEvent()" [isOpen]="!!detailEvent()" reference="trigger" side="start" alignment="center" aria-label="Detalle de notificación" (didDismiss)="closeDetail()">
+    <ng-template><ng-container *ngTemplateOutlet="detailContent" /></ng-template>
+  </ion-popover>
+} @else {
+  <ion-popover class="detail-popover" [style.--detail-max-height]="detailMaxHeight()" [event]="detailEvent()" [isOpen]="!!detailEvent()" reference="trigger" side="start" alignment="center" aria-label="Detalle de notificación" (didDismiss)="closeDetail()">
+    <ng-template><ng-container *ngTemplateOutlet="detailContent" /></ng-template>
+  </ion-popover>
+}
+<ng-template #detailContent>
+    @if (selected(); as notification) {
+      <section class="notification-detail">
+        <header><app-notification-heading [notification]="notification" />
+          <button type="button" class="close" aria-label="Cerrar detalle" (click)="closeDetail()"><ion-icon name="close-outline" aria-hidden="true" /></button>
+        </header>
+        <p>{{ notification.mensaje }}</p>
+        @if (detailError()) { <p class="detail-error" role="alert">{{ detailError() }}</p> }
+        <div class="detail-actions">
+          @if (notification.entidad?.ruta; as route) {
+            <a [routerLink]="route" (click)="closeDetail(); popover.dismiss()">Abrir registro</a>
+          }
+          @if (!notification.leida_en) {
+            <button type="button" [disabled]="saving()" (click)="markRead(notification.id)">Marcar como leída</button>
+          }
+        </div>
+      </section>
+    }
+</ng-template>

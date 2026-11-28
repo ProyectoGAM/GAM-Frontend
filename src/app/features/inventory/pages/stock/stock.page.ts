@@ -238,6 +238,12 @@ export class StockPage {
 
   minimumInputMode(): 'numeric' | 'decimal' { return this.minimumIsDiscrete() ? 'numeric' : 'decimal'; }
 
+  filterMinimumInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const value = input.value.replace(/[^0-9.,-]/g, '');
+    if (value !== input.value) this.minimumForm.controls.minimum_quantity.setValue(value);
+  }
+
   async saveMinimum(): Promise<void> {
     if (this.minimumSaving() || !this.canManage()) return;
     const balance = this.minimumBalance();
