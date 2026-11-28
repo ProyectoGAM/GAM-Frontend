@@ -84,6 +84,7 @@ export class AdminSidebarComponent {
   }
 
   itemRouteCommands(groupId: AdminNavigationGroup['id'], slug: string): string[] {
+    if (groupId === 'alertas-notificaciones' && slug === 'bandeja-de-alertas') return ['/administracion/notificaciones'];
     return ['/administracion', groupId, ...(slug ? slug.split('/') : [])];
   }
 }

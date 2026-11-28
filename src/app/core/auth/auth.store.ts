@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 
 import { CredentialStorage } from '../native/credential-storage.service';
 import { AppResumeService } from '../native/app-resume.service';
@@ -26,6 +26,8 @@ export class AuthStore {
   private readonly storage = inject(CredentialStorage);
   private bootstrapPromise: Promise<void> | null = null;
   private activityTimer: ReturnType<typeof setInterval> | null = null;
+  private sharedCheckTimer: ReturnType<typeof setInterval> | null = null;
+  private sharedCheckRequest: Subscription | null = null;
   private lastActivityAt = 0;
   private readonly activityHandler = (): void => this.noteUserActivity();
 
@@ -58,6 +60,7 @@ export class AuthStore {
   readonly isAdmin = computed(() => isAdminUser(this.userState()));
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopSharedCheck());
     inject(AppResumeService).resumed.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.isShared() && this.statusState() !== 'shared_verifying') void this.finishSharedSession();
     });
@@ -96,6 +99,7 @@ export class AuthStore {
   async login(email: string, password: string): Promise<boolean> {
     this.errorState.set(null);
     this.stopActivity();
+    this.stopSharedCheck();
 
     try {
       if (this.storage.isNative()) {
@@ -239,11 +243,15 @@ export class AuthStore {
         this.statusState.set('shared_selector');
       }
       return [];
-    } finally { if (request === this.sharedUsersRequest) this.sharedUsersLoadingState.set(false); }
+    } finally {
+      if (request === this.sharedUsersRequest) this.sharedUsersLoadingState.set(false);
+      if (version === this.sharedIdentityVersion && this.statusState() === 'shared_selector') this.startSharedCheck();
+    }
   }
 
   async loginWithPin(userId: number, pin: string): Promise<boolean> {
     if (this.statusState() !== 'shared_selector') return false;
+    this.stopSharedCheck();
     const version = this.sharedIdentityVersion;
     this.errorState.set(null);
 
@@ -266,6 +274,8 @@ export class AuthStore {
     } catch (error) {
       if (version === this.sharedIdentityVersion) this.errorState.set(this.messageFor(error, 'El PIN no es válido.'));
       return false;
+    } finally {
+      if (version === this.sharedIdentityVersion && this.statusState() === 'shared_selector') this.startSharedCheck();
     }
   }
 
@@ -326,6 +336,7 @@ export class AuthStore {
       this.userState.set(null);
       this.sessionState.set(null);
       this.statusState.set(this.deviceState() ? 'shared_selector' : 'personal_guest');
+      if (this.deviceState()) this.startSharedCheck();
       return;
     }
 
@@ -384,6 +395,7 @@ export class AuthStore {
   }
 
   private async verifySharedDevice(): Promise<void> {
+    this.stopSharedCheck();
     this.sharedIdentityVersion++;
     this.statusState.set('shared_verifying');
 
@@ -437,6 +449,7 @@ export class AuthStore {
   }
 
   private clearSharedIdentity(): void {
+    this.stopSharedCheck();
     this.sharedIdentityVersion++;
     this.stopActivity();
     this.userState.set(null);
@@ -448,6 +461,7 @@ export class AuthStore {
   }
 
   private async clearShared(resetMode: boolean): Promise<void> {
+    this.stopSharedCheck();
     this.sharedIdentityVersion++;
     this.stopActivity();
     this.deviceToken = null;
@@ -457,8 +471,9 @@ export class AuthStore {
     this.sessionState.set(null);
 
     if (resetMode) {
-      await this.storage.clearShared();
       this.modeState.set('personal');
+      this.statusState.set('personal_guest');
+      await this.storage.clearShared();
     }
   }
 
@@ -472,6 +487,22 @@ export class AuthStore {
         void firstValueFrom(this.api.activity(!this.storage.isNative())).catch(() => undefined);
       }
     }, 30_000);
+  }
+
+  private startSharedCheck(): void {
+    this.stopSharedCheck();
+    this.sharedCheckTimer = setInterval(() => {
+      if (this.statusState() !== 'shared_selector' || !this.isShared() || document.visibilityState !== 'visible'
+        || this.sharedCheckRequest && !this.sharedCheckRequest.closed) return;
+      this.sharedCheckRequest = this.api.sharedStatus(!this.storage.isNative()).subscribe({ error: () => undefined });
+    }, 30_000);
+  }
+
+  private stopSharedCheck(): void {
+    if (this.sharedCheckTimer !== null) clearInterval(this.sharedCheckTimer);
+    this.sharedCheckTimer = null;
+    this.sharedCheckRequest?.unsubscribe();
+    this.sharedCheckRequest = null;
   }
 
   private stopActivity(): void {

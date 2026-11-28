@@ -98,6 +98,15 @@ describe('FeedStockPage', () => {
     expect(api.setMinimum).toHaveBeenLastCalledWith(7, 4, null);
   });
 
+  it('filters letters while retaining a decimal minimum', async () => {
+    const fixture = await setup(); openRow(fixture);
+    const input = fixture.nativeElement.querySelector('#feed-minimum-value') as HTMLInputElement;
+    input.value = '12a,5b'; input.dispatchEvent(new Event('input'));
+    expect(input.value).toBe('12,5');
+    await fixture.componentInstance.saveMinimum();
+    expect(api.setMinimum).toHaveBeenCalledWith(7, 4, '12500');
+  });
+
   it('configures an inactive recipe without previous movements', async () => {
     api.balances.mockReturnValue(of(page([])));
     const fixture = await setup();

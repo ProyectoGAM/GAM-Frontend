@@ -76,7 +76,7 @@
       </dl>
     }
     <label for="minimum-quantity">Nuevo mínimo ({{ minimumUnitLabel() }})</label>
-    <input #minimumInput id="minimum-quantity" [attr.inputmode]="minimumInputMode()" formControlName="minimum_quantity" [readonly]="minimumSaving()" [attr.aria-invalid]="minimumForm.controls.minimum_quantity.touched && minimumForm.controls.minimum_quantity.invalid" aria-describedby="minimum-help">
+    <input #minimumInput id="minimum-quantity" [attr.inputmode]="minimumInputMode()" formControlName="minimum_quantity" (input)="filterMinimumInput($event)" [readonly]="minimumSaving()" [attr.aria-invalid]="minimumForm.controls.minimum_quantity.touched && minimumForm.controls.minimum_quantity.invalid" aria-describedby="minimum-help">
     <small class="muted" id="minimum-help">Indica cu&aacute;ndo avisar que quedan pocas existencias. No cambia la cantidad disponible. {{ minimumIsDiscrete() ? 'Usa una cantidad entera.' : 'Acepta hasta 6 decimales.' }}</small>
     @if (minimumForm.controls.minimum_quantity.touched && minimumForm.controls.minimum_quantity.hasError('required')) { <span class="field-error" role="alert">Escribe un m&iacute;nimo para continuar.</span> }
     @if (minimumForm.controls.minimum_quantity.touched && minimumForm.controls.minimum_quantity.hasError('pattern')) { <span class="field-error" role="alert">{{ minimumIsDiscrete() ? 'Usa una cantidad entera desde cero.' : 'Usa un n&uacute;mero desde cero, con hasta 6 decimales.' }}</span> }

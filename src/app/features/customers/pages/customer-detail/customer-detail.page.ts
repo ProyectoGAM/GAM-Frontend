@@ -84,6 +84,7 @@ export class CustomerDetailPage {
   readonly canReverse = computed(() => isAdminUser(this.auth.user()));
   readonly money = formatUyuMoney;
   readonly returnUrl: string;
+  readonly returnTree;
   readonly movementLabels: Record<CustomerMovementType, string> = { sale_charge: 'Venta en reparto', payment: 'Pago', adjustment_increase: 'Aumento de deuda', adjustment_decrease: 'Disminución de deuda', reversal: 'Reversión' };
   readonly paymentLabels: Record<PaymentMethod, string> = { cash: 'Efectivo', transfer: 'Transferencia', other: 'Otro' };
 
@@ -91,6 +92,7 @@ export class CustomerDetailPage {
     addIcons({ addOutline, arrowBackOutline, createOutline, documentTextOutline, locationOutline, personOutline, powerOutline, refreshOutline, walletOutline });
     const returnUrl: unknown = this.router.getCurrentNavigation()?.extras.state?.['customersReturnUrl'];
     this.returnUrl = typeof returnUrl === 'string' && returnUrl.startsWith('/administracion/clientes/clientes') ? returnUrl : '/administracion/clientes/clientes';
+    this.returnTree = this.router.parseUrl(this.returnUrl);
     this.destroyRef.onDestroy(() => { this.requestId++; this.movementRequest++; this.deliveryRequest++; });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => void this.load());
   }

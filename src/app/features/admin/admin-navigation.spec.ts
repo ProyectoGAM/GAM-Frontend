@@ -269,6 +269,7 @@ describe('admin navigation visibility', () => {
       imports: [AdminSidebarComponent],
       providers: [
         provideRouter([
+          { path: 'administracion/notificaciones', children: [] },
           { path: 'administracion/inventario/ajustes-y-perdidas', children: [] },
           { path: 'administracion/inventario/existencias', children: [] },
           { path: 'administracion/ubicaciones/mantenimiento', children: [
@@ -344,6 +345,13 @@ describe('admin navigation visibility', () => {
       expect(maintenanceLink.classList.contains('active')).toBe(true);
       expect(maintenanceLink.getAttribute('aria-current')).toBe('page');
       expect(fixture.componentInstance.expandedGroup()).toBe('ubicaciones');
+    }
+    const alertsLink = links.find((link) => link.textContent?.trim() === 'Bandeja de alertas')!;
+    expect(alertsLink.getAttribute('href')).toBe('/administracion/notificaciones');
+    for (const path of ['/administracion/notificaciones', '/administracion/inventario/existencias', '/administracion/notificaciones']) {
+      await router.navigateByUrl(path); await fixture.whenStable(); fixture.detectChanges();
+      expect(alertsLink.classList.contains('active')).toBe(path.endsWith('/notificaciones'));
+      if (path.endsWith('/notificaciones')) expect(fixture.componentInstance.expandedGroup()).toBe('alertas-notificaciones');
     }
     fixture.destroy();
   });
@@ -456,6 +464,7 @@ describe('admin navigation visibility', () => {
       ),
     ).toBe('inventario');
 
+    expect(activeAdminGroup('/administracion/notificaciones?vista=operativas')).toBe('alertas-notificaciones');
     expect(activeAdminGroup('/auth')).toBeNull();
   });
 
