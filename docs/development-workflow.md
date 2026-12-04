@@ -171,3 +171,5 @@ refactor(api): centralize request options
 Avoid mixing unrelated concerns in one commit.
 
 For multi-login changes, run npm run lint, npm run test:ci, npm run build, npm audit --omit=dev and npx cap sync. Start the backend from `../GAM-Backend` with docker compose -f compose.dev.yaml up -d --build and run API checks through docker compose exec so PostgreSQL/Redis behavior is exercised.
+
+La imagen web de producción envía una política CSP que admite la API y Reverb del mismo origen, además de los recursos de Mapbox. Los estilos críticos de Angular se cargan desde el CSS compilado. HSTS se envía cuando la conexión usa HTTPS o el proxy de borde indica `X-Forwarded-Proto: https`.
