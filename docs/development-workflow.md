@@ -41,7 +41,7 @@ found 0 vulnerabilities
 ## Docker development
 
 Use `docker compose -f compose.dev.yaml up --build` from the Granja-Milpa root
-to start the full system through Caddy. The commands below are for component
+to start the full system through Nginx. The commands below are for component
 development with the sibling backend already configured.
 
 The backend and frontend remain separate sibling repositories. Start the
@@ -71,7 +71,7 @@ Compose project uses a non-default project name.
 
 ## Production-like web image
 
-Use the root `compose.prod.yaml` to preview the full production stack with Caddy.
+Use the root `compose.prod.yaml` for the full production stack with Nginx and automatic TLS on a public hostname. The standalone preview below runs locally over HTTP.
 To preview the standalone web image on port 8081 against a running local stack,
 build and run it from `GAM-Frontend`:
 
