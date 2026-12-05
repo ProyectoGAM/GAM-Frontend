@@ -40,6 +40,10 @@ found 0 vulnerabilities
 
 ## Docker development
 
+Use `docker compose -f compose.dev.yaml up --build` from the Granja-Milpa root
+to start the full system through Caddy. The commands below are for component
+development with the sibling backend already configured.
+
 The backend and frontend remain separate sibling repositories. Start the
 backend first so its `gam-dev_gam-dev` network and `gateway` service exist:
 
@@ -67,16 +71,19 @@ Compose project uses a non-default project name.
 
 ## Production-like web image
 
-Build and run the optimized Angular application behind unprivileged Nginx:
+Use the root `compose.prod.yaml` to preview the full production stack with Caddy.
+To preview the standalone web image on port 8081 against a running local stack,
+build and run it from `GAM-Frontend`:
 
 ```bash
-docker compose up --build -d
+docker build --target runtime -t gam-frontend:local .
+docker run --rm --network gam-dev_gam-dev -p 127.0.0.1:8081:8080 gam-frontend:local
 ```
 
-The web application is available at `http://localhost:8081`. Nginx serves the
-SPA and proxies `/api` and `/sanctum` to `http://gateway:8080`, keeping browser
-authentication same-origin. `API_UPSTREAM` may override that internal URL for a
-different deployment topology.
+The preview is available at `http://localhost:8081`. Its Nginx routes `/api` and
+`/sanctum` through `http://gateway:8080`. Pass `-e API_UPSTREAM=...` to `docker run`
+if the development backend uses a different address. The production Angular
+build loads its compiled styles from a stylesheet to support the public CSP.
 
 The web image does not build Android or iOS applications.
 

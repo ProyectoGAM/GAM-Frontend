@@ -15,4 +15,4 @@ exec npm start -- \
   --host 0.0.0.0 \
   --port 4200 \
   --poll "${WATCH_POLL_INTERVAL:-2000}" \
-  --proxy-config proxy.docker.conf.json
+  --proxy-config "${GAM_DEV_PROXY_CONFIG-proxy.docker.conf.json}"
