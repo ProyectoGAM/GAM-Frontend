@@ -33,7 +33,7 @@ Validate both Compose definitions without starting services:
 
 ```bash
 docker compose -f compose.dev.yaml config --quiet
-docker compose config --quiet
+RELEASE_SHA=validation EDGE_NETWORK=validation docker compose -f compose.prod.yaml config --quiet
 ```
 
 ## Test priorities

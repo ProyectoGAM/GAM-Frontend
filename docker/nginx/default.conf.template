@@ -9,6 +9,10 @@ map $http_x_forwarded_proto $gam_forwarded_proto {
   default $http_x_forwarded_proto;
   "" $scheme;
 }
+map $gam_forwarded_proto $gam_hsts {
+  default "";
+  https "max-age=31536000";
+}
 map $http_upgrade $gam_connection_upgrade {
   default upgrade;
   "" close;
@@ -27,6 +31,8 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options SAMEORIGIN always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header Strict-Transport-Security $gam_hsts always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
   add_header Cache-Control $gam_cache_control always;
 
   gzip on;

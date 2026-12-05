@@ -5,10 +5,6 @@ on:
     branches:
       - develop
       - main
-  push:
-    branches:
-      - develop
-      - main
   workflow_dispatch:
 
 permissions:
@@ -51,5 +47,8 @@ jobs:
       - name: Validate development Compose
         run: docker compose -f compose.dev.yaml config --quiet
 
-      - name: Validate production-like Compose
-        run: docker compose config --quiet
+      - name: Validate standalone production Compose
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          EDGE_NETWORK: validation
+        run: docker compose -f compose.prod.yaml config --quiet
