@@ -1,8 +1,8 @@
 import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
-import { EggPresentation } from '../../interfaces/egg-presentations';
+import { EggOption, EggPresentation, EggSpecificPrice } from '../../interfaces/egg-presentations';
 import { EggPresentationsApi } from '../../services/egg-presentations.api';
 import { InventoryConfirmationDialogComponent } from '../../components/confirmation-dialog/confirmation-dialog.component';
 import { formatUyuMoney } from '../../../../shared/utils/uyu-money';
@@ -36,6 +36,164 @@ export class EggPresentationsPage {
   readonly creationForm = this.makeForm();
   readonly money = formatUyuMoney;
 
+  readonly expanded = signal<string | null>(null);
+  readonly canCreatePrice = signal(false);
+  readonly info = signal(false);
+  readonly kind = signal<'tipos' | 'colores' | null>(null);
+  readonly optionName = new FormControl('', { nonNullable: true, validators: [
+    Validators.required, Validators.pattern(/\S/), Validators.maxLength(160),
+  ] });
+  readonly types = signal<EggOption[]>([]);
+  readonly colors = signal<EggOption[]>([]);
+  readonly prices = signal<EggSpecificPrice[]>([]);
+  readonly detailLoading = signal(false);
+  readonly detailError = signal<string | null>(null);
+  readonly draft = signal<'create' | 'edit' | null>(null);
+  readonly pendingPrice = signal<EggSpecificPrice | null>(null);
+  readonly priceForm = new FormGroup({
+    egg_type_id: new FormControl<number | null>(null, Validators.required),
+    egg_color_id: new FormControl<number | null>(null, Validators.required),
+    unit_price: new FormControl<number | null>(null, [
+      Validators.required, Validators.min(0), Validators.max(2147483647), Validators.pattern(/^\d+$/),
+    ]),
+  });
+  readonly activeTypes = computed(() => this.types().filter(option => option.is_active));
+  readonly activeColors = computed(() => this.colors().filter(option => option.is_active));
+  readonly unavailable = computed(() => this.loading() || this.busy() || this.detailLoading() || !!this.detailError());
+  readonly catalogFailed = signal(false);
+  readonly readOnly = computed(() => this.locked() || this.catalogFailed());
+  readonly writableDraft = computed(() => this.draft() === 'create' ? this.canCreatePrice() : !this.readOnly());
+
+  toggle(id: string): void {
+    if (this.loading() || this.busy() || this.detailLoading()) return;
+    if (this.draft() && id !== this.expanded()) {
+      this.error.set('Guardá o cancelá el precio pendiente antes de cambiar de presentación.');
+      return;
+    }
+    if (this.expanded() === id) {
+      if (this.draft()) {
+        this.error.set('Guardá o cancelá el precio pendiente antes de cerrar.');
+        return;
+      }
+      this.expanded.set(null);
+      return;
+    }
+    this.expanded.set(id);
+    this.message.set(null);
+    this.error.set(null);
+    void this.loadPrices(id);
+  }
+
+  private async loadPrices(id: string): Promise<void> {
+    this.detailLoading.set(true);
+    this.detailError.set(null);
+    this.pendingPrice.set(null);
+    try {
+      const [types, colors, prices] = await Promise.all([
+        firstValueFrom(this.api.options('tipos')),
+        firstValueFrom(this.api.options('colores')),
+        firstValueFrom(this.api.prices(id)),
+      ]);
+      this.types.set(types.data);
+      this.colors.set(colors.data);
+      this.prices.set(prices.data);
+    } catch (error) {
+      this.detailError.set(this.errorMessage(error, 'No se pudieron consultar los precios específicos.'));
+    } finally {
+      this.detailLoading.set(false);
+    }
+  }
+
+  optionLabel(options: EggOption[], id: number): string {
+    return options.find(option => option.id === id)?.name ?? '#' + id;
+  }
+
+  startPrice(price?: EggSpecificPrice): void {
+    if (this.unavailable() || this.draft() || (price ? this.readOnly() : !this.canCreatePrice())) return;
+    this.error.set(null);
+    this.message.set(null);
+    this.pendingPrice.set(null);
+    this.draft.set(price ? 'edit' : 'create');
+    this.priceForm.reset(price);
+    for (const control of [this.priceForm.controls.egg_type_id, this.priceForm.controls.egg_color_id]) {
+      if (price) control.disable();
+      else control.enable();
+    }
+  }
+
+  cancelPrice(): void {
+    this.draft.set(null);
+    this.priceForm.reset();
+    this.error.set(null);
+  }
+
+  async savePrice(): Promise<void> {
+    const id = this.expanded();
+    const mode = this.draft();
+    if (!id || !mode || this.unavailable() || !this.writableDraft() || this.priceForm.invalid) return;
+    const { egg_type_id, egg_color_id, unit_price } = this.priceForm.getRawValue();
+    if (!egg_type_id || !egg_color_id || unit_price === null) return;
+    const price = { egg_type_id, egg_color_id, unit_price };
+    if (mode === 'edit' && !this.prices().some(p => p.egg_type_id === egg_type_id && p.egg_color_id === egg_color_id)) {
+      this.error.set('El precio ya no existe. Cancelá la edición y agregá un precio nuevo.');
+      return;
+    }
+    await this.writePrice(mode === 'create' ? this.api.createPrice(id, price) : this.api.updatePrice(id, price),
+      'Precio específico guardado.');
+  }
+
+  async removePrice(): Promise<void> {
+    const id = this.expanded();
+    const price = this.pendingPrice();
+    if (!id || !price || this.unavailable() || this.readOnly() || this.draft()) return;
+    await this.writePrice(this.api.removePrice(id, price), 'Precio eliminado. Se aplica el precio base.');
+  }
+
+  private async writePrice(request: Observable<unknown>, success: string): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
+    this.error.set(null);
+    try {
+      await firstValueFrom(request);
+      this.cancelPrice();
+      this.message.set(success);
+      await this.load();
+    } catch (error) {
+      const conflict = (error as { status?: number })?.status === 409;
+      if (conflict) await this.load();
+      const message = this.errorMessage(error, 'No se pudo guardar el cambio.');
+      this.error.set([this.error(), message, conflict && this.draft() ? 'Conservamos tu borrador.' : ''].filter(Boolean).join(' '));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  openOption(kind: 'tipos' | 'colores'): void {
+    if (this.readOnly() || this.loading() || this.busy()) return;
+    this.optionName.reset();
+    this.kind.set(kind);
+    this.error.set(null);
+    this.message.set(null);
+  }
+
+  async saveOption(): Promise<void> {
+    const kind = this.kind();
+    if (!kind || this.readOnly() || this.loading() || this.busy() || this.optionName.invalid) return;
+    this.saving.set(true);
+    this.message.set(null);
+    try {
+      await firstValueFrom(this.api.addOption(kind, this.optionName.value.trim()));
+      this.kind.set(null);
+      this.message.set(kind === 'tipos' ? 'Tipo creado.' : 'Color creado.');
+      await this.load();
+    } catch (error) {
+      await this.load();
+      this.error.set(this.errorMessage(error, 'No se pudo crear la opción.'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   constructor() {
     void this.load();
   }
@@ -46,12 +204,25 @@ export class EggPresentationsPage {
     try {
       const response = await firstValueFrom(this.api.list());
       this.items.set(response.data);
+      this.catalogFailed.set(false);
       this.locked.set(response.meta.locked);
+      this.canCreatePrice.set(response.meta.can_create_specific_price === true);
+      const id = this.expanded();
+      if (id && response.data.some(item => item.id === id)) await this.loadPrices(id);
+      else if (id) {
+        this.expanded.set(null);
+        if (this.draft()) {
+          this.cancelPrice();
+          this.error.set('La presentación ya no existe. No se pudo conservar el precio pendiente.');
+        }
+      }
       for (const form of [this.form, this.creationForm]) {
         if (response.meta.locked) form.disable();
         else form.enable();
       }
     } catch (error) {
+      this.catalogFailed.set(true);
+      this.canCreatePrice.set(false);
       this.error.set(this.errorMessage(error, 'No se pudo consultar el catálogo de presentaciones.'));
     } finally {
       this.loading.set(false);
@@ -59,7 +230,7 @@ export class EggPresentationsPage {
   }
 
   edit(item: EggPresentation): void {
-    if (this.locked() || this.loading() || this.busy()) return;
+    if (this.readOnly() || this.loading() || this.busy()) return;
     this.editing.set(item.id);
     this.message.set(null);
     this.error.set(null);
@@ -74,7 +245,7 @@ export class EggPresentationsPage {
   }
 
   openCreate(event: Event): void {
-    if (this.locked() || this.loading() || this.busy()) return;
+    if (this.readOnly() || this.loading() || this.busy()) return;
     this.creationForm.reset();
     this.creationError.set(null);
     this.message.set(null);
@@ -93,7 +264,7 @@ export class EggPresentationsPage {
   }
 
   async create(): Promise<void> {
-    if (this.locked() || this.loading() || this.busy()) return;
+    if (this.readOnly() || this.loading() || this.busy()) return;
     if (this.creationForm.invalid) {
       this.creationForm.markAllAsTouched();
       this.creationError.set('Revisá el nombre, los huevos por unidad y el precio en pesos enteros.');
@@ -126,7 +297,7 @@ export class EggPresentationsPage {
   }
 
   requestDelete(item: EggPresentation, event: Event): void {
-    if (this.locked() || this.loading() || this.busy()) return;
+    if (this.readOnly() || this.loading() || this.busy()) return;
     this.pendingDeletion.set(item);
     this.deletionError.set(null);
     this.message.set(null);
@@ -141,7 +312,7 @@ export class EggPresentationsPage {
 
   async remove(): Promise<void> {
     const item = this.pendingDeletion();
-    if (!item || this.locked() || this.loading() || this.busy()) return;
+    if (!item || this.readOnly() || this.loading() || this.busy()) return;
     this.deleting.set(true);
     this.deletionError.set(null);
     try {
@@ -161,7 +332,7 @@ export class EggPresentationsPage {
 
   async save(): Promise<void> {
     const id = this.editing();
-    if (!id || this.locked() || this.loading() || this.busy()) return;
+    if (!id || this.readOnly() || this.loading() || this.busy()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Revisá el nombre, los huevos por unidad y el precio en pesos enteros.');

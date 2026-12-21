@@ -9,7 +9,7 @@ import { stubNativeDialog } from '../../testing/native-dialog-test';
 const presentation = { id: 'maple', label: 'Maple', category: 'maples', eggs_per_unit: 30, default_unit_price: 101, currency: 'UYU' as const };
 
 describe('EggPresentationsPage', () => {
-  const api = { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() };
+  const api = { list: vi.fn(), options: vi.fn(), prices: vi.fn(), createPrice: vi.fn(), updatePrice: vi.fn(), removePrice: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() };
   let page: EggPresentationsPage;
   let restoreDialog: () => void;
 
@@ -191,7 +191,7 @@ describe('EggPresentationsPage', () => {
     expect(api.update).toHaveBeenCalledWith('maple', { name: 'Maple', eggs_per_unit: 30, default_unit_price: 90 });
   });
 
-  it('disables the whole form and prevents all writes while deliveries are active', async () => {
+  it('disables the whole form and prevents presentation writes while deliveries are active', async () => {
     api.list.mockReturnValue(of({ data: [presentation], meta: { locked: true } }));
     await page.load();
     expect(page.form.disabled).toBe(true);
@@ -221,5 +221,88 @@ describe('EggPresentationsPage', () => {
     expect((root.querySelector('.creation-dialog') as HTMLDialogElement).open).toBe(true);
     expect(page.creationForm.controls.name.value).toBe('Cajón');
     expect(page.message()).toBeNull();
+  });
+  describe('specific prices', () => {
+    const price = { egg_type_id: 2, egg_color_id: 3, unit_price: 330 };
+    const meta = { locked: false, can_create_specific_price: true };
+
+    beforeEach(() => {
+      api.list.mockReturnValue(of({ data: [presentation], meta }));
+      api.options.mockImplementation((kind: string) => of({ data: [
+        { id: kind === 'tipos' ? 2 : 3, name: kind === 'tipos' ? 'Grande' : 'Blanco', is_active: true },
+        { id: 4, name: 'Inactivo', is_active: false },
+      ] }));
+      api.prices.mockReturnValue(of({ data: [price] }));
+      api.createPrice.mockReturnValue(of({ data: price }));
+      api.updatePrice.mockReturnValue(of({ data: price }));
+      api.removePrice.mockReturnValue(of(undefined));
+    });
+
+    it('expands on demand, edits and removes only a saved exception', async () => {
+      const fixture = await createFixture();
+      const root = fixture.nativeElement as HTMLElement;
+      const click = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!.click();
+      expect(api.prices).not.toHaveBeenCalled();
+      click('.toggle');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.price')).toHaveLength(1);
+      expect(root.querySelector('.price')?.textContent).toContain('Grande');
+      click('.price button');
+      fixture.detectChanges();
+      expect(page.priceForm.controls.egg_type_id.disabled).toBe(true);
+      page.priceForm.controls.unit_price.setValue(350);
+      await page.savePrice();
+      expect(api.updatePrice).toHaveBeenCalledWith('maple', { ...price, unit_price: 350 });
+      fixture.detectChanges();
+      click('.minus');
+      fixture.detectChanges();
+      click('.detail > .actions .danger');
+      await fixture.whenStable();
+      expect(api.removePrice).toHaveBeenCalledWith('maple', price);
+      expect(api.createPrice).not.toHaveBeenCalled();
+    });
+
+    it('keeps only new POST available during a delivery and filters inactive options', async () => {
+      api.list.mockReturnValue(of({ data: [presentation], meta: { ...meta, locked: true } }));
+      const fixture = await createFixture();
+      const root = fixture.nativeElement as HTMLElement;
+      page.toggle('maple');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('.row-actions,.price button,.toolbar .secondary')).toBeNull();
+      page.startPrice(price);
+      expect(page.draft()).toBeNull();
+      root.querySelector<HTMLButtonElement>('.detail .heading button')!.click();
+      fixture.detectChanges();
+      expect(root.querySelectorAll('option')).toHaveLength(4);
+      page.priceForm.setValue({ ...price, unit_price: 1.5 });
+      await page.savePrice();
+      expect(api.createPrice).not.toHaveBeenCalled();
+      page.priceForm.setValue({ ...price, unit_price: 0 });
+      await page.savePrice();
+      expect(api.createPrice).toHaveBeenCalledWith('maple', { ...price, unit_price: 0 });
+      expect(page.draft()).toBeNull();
+    });
+
+    it('refreshes permissions and exceptions on conflict without overwriting the draft', async () => {
+      const fixture = await createFixture();
+      page.toggle('maple');
+      await fixture.whenStable();
+      page.startPrice();
+      page.priceForm.setValue(price);
+      api.createPrice.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      api.list.mockReturnValue(of({ data: [presentation], meta: { locked: true, can_create_specific_price: false } }));
+      await page.savePrice();
+      expect(api.prices).toHaveBeenCalledTimes(2);
+      expect(page.priceForm.getRawValue()).toEqual(price);
+      expect(page.draft()).toBe('create');
+      expect(page.locked()).toBe(true);
+      await page.savePrice();
+      expect(api.createPrice).toHaveBeenCalledTimes(1);
+      expect(api.updatePrice).not.toHaveBeenCalled();
+      page.cancelPrice();
+      expect(page.draft()).toBeNull();
+    });
   });
 });
