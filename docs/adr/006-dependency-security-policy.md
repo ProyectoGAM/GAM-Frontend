@@ -16,7 +16,9 @@ Accepted.
 Current known dev-only advisory:
 
 ```text
-@capacitor/cli -> xcode -> uuid <11.1.1
+@capacitor/cli -> plist 3.1.1 (CVE-2026-124078)
 ```
+
+The advisory also affects the copy used by native-run and xcode via simple-plist. The fix is in plist 5.0.1. The current Capacitor CLI, native-run and simple-plist releases still require plist 3.x. Track upstream support for the patched major.
 
 `npm audit --omit=dev` currently reports zero vulnerabilities.
