@@ -15,5 +15,17 @@ export interface EggPresentationInput {
 
 export interface EggPresentationList {
   data: EggPresentation[];
-  meta: { locked: boolean };
+  meta: { locked: boolean; can_create_specific_price: boolean };
+}
+
+export interface EggOption {
+  id: number;
+  name: string;
+  is_active: boolean;
+}
+
+export interface EggSpecificPrice {
+  egg_type_id: number;
+  egg_color_id: number;
+  unit_price: number;
 }
